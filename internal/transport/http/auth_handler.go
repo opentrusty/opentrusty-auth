@@ -15,6 +15,8 @@
 package http
 
 import (
+	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -113,31 +115,49 @@ func (h *Handler) JWKS(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, jwks)
 }
 
+// The two identity pages render the packaged mark without contacting another origin.
+//
+//go:embed ids.svg
+var idsSVG []byte
+
+var idsIcon = "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(idsSVG)
+
+var identityHead = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="` + idsIcon + `">
+    <style>
+        body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; background: #f8f9fa; color: #1c2326; font-family: system-ui, sans-serif; }
+        h1 { margin-top: 0; font-size: 1.5rem; }
+        .brand { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 1.5rem; color: #0d211d; font-weight: 700; font-size: 1.2rem; letter-spacing: -0.04em; }
+        .card { box-sizing: border-box; max-width: calc(100vw - 2rem); margin-block: 1rem; padding: clamp(1.25rem, 6vw, 2rem); background: white; border: 1px solid #d8dfe2; border-radius: 10px; overflow-wrap: anywhere; box-shadow: 0 2px 4px rgba(0,0,0,.05); }
+        button { font-family: inherit; }
+        button.primary { color: white; background: #007a68; }
+        button.primary:hover { background: #006450; }
+    </style>`
+
+var identityBrand = `<div class="brand"><img src="` + idsIcon + `" width="32" height="32" alt="">OpenTrusty IDS</div>`
+
 // OIDCLogin renders the interactive login page for the end-user.
 func (h *Handler) OIDCLogin(w http.ResponseWriter, r *http.Request) {
-	tmpl := `
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Sign In - OpenTrusty</title>
+	tmpl := identityHead + `
+    <title>Sign In · OpenTrusty IDS</title>
     <style>
-        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background: #f0f2f5; margin: 0; }
-        .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 320px; }
-        h1 { margin-top: 0; color: #1a1a1a; font-size: 1.5rem; }
-        .subtitle { color: #666; font-size: 0.875rem; margin-bottom: 1.5rem; }
+        .card { width: 24rem; }
         input { width: 100%; padding: 0.75rem; margin: 0.5rem 0; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
-        button { width: 100%; padding: 0.75rem; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-top: 1rem; }
-        button:hover { background: #1d4ed8; }
+        button { width: 100%; padding: 0.75rem; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-top: 1rem; }
     </style>
 </head>
 <body>
     <div class="card">
+        ` + identityBrand + `
         <h1>Sign In</h1>
-        <p class="subtitle">OpenTrusty Identity Provider</p>
         <form method="POST" action="/login{{if .ReturnTo}}?return_to={{.ReturnTo}}{{end}}">
             <input type="email" name="email" placeholder="Email" required autofocus>
             <input type="password" name="password" placeholder="Password" required>
-            <button type="submit">Sign In</button>
+            <button type="submit" class="primary">Sign In</button>
         </form>
     </div>
 </body>
@@ -238,24 +258,19 @@ func (h *Handler) Authorize(w http.ResponseWriter, r *http.Request) {
 
 // OIDCConsent renders the consent page
 func (h *Handler) OIDCConsent(w http.ResponseWriter, r *http.Request) {
-	tmpl := `
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Authorize App - OpenTrusty</title>
+	tmpl := identityHead + `
+    <title>Authorize App · OpenTrusty IDS</title>
     <style>
-        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background: #f0f2f5; margin: 0; }
-        .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 400px; }
-        h1 { margin-top: 0; color: #1a1a1a; font-size: 1.5rem; }
+        .card { width: 29rem; }
         .scope-list { background: #f9fafb; padding: 1rem; border-radius: 4px; margin: 1rem 0; font-size: 0.875rem; color: #374151; }
         .actions { display: flex; gap: 1rem; margin-top: 1.5rem; }
         .btn { flex: 1; padding: 0.75rem; border-radius: 4px; cursor: pointer; font-weight: bold; text-align: center; text-decoration: none; border: none; }
-        .btn-approve { background: #2563eb; color: white; }
         .btn-cancel { background: #e5e7eb; color: #374151; }
     </style>
 </head>
 <body>
     <div class="card">
+        ` + identityBrand + `
         <h1>Authorize Access</h1>
         <p>The application is requesting access to your OpenTrusty account.</p>
         <div class="scope-list">
@@ -269,7 +284,7 @@ func (h *Handler) OIDCConsent(w http.ResponseWriter, r *http.Request) {
                 {{end}}
             {{end}}
             <div class="actions">
-                <button type="submit" name="consent" value="approve" class="btn btn-approve">Approve</button>
+                <button type="submit" name="consent" value="approve" class="btn primary">Approve</button>
                 <button type="submit" name="consent" value="cancel" class="btn btn-cancel">Cancel</button>
             </div>
         </form>
